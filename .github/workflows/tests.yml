@@ -48,11 +48,18 @@ jobs:
         with:
           python-version: "3.14"
 
-      # Installed from uv.lock so CI is reproducible. The voice extras are
-      # deliberately omitted: they pull torch/transformers and are not needed
-      # for these checks.
+      # CI installs the dev group only, not --all-groups.
+      #
+      # The voice extras cannot install on the CI runner:
+      #   --extra voice       needs a Rust toolchain to build watchfiles
+      #   --extra voice_local needs torch==2.11.0+cu130, which has no
+      #                       manylinux/Windows wheel on the cu130 index
+      # Neither is required by ruff, ty, or pytest here: the voice tests import
+      # none of the optional libraries and skip cleanly without them.
+      #
+      # For local voice work, see the README's `uv sync --extra voice[_local]`.
       - name: Sync dependencies
-        run: uv sync --frozen --all-groups
+        run: uv sync --frozen --only-group dev
 
       - name: ruff format (must be clean)
         run: uv run ruff format --check .

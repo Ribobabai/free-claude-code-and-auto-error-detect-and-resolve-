@@ -9,7 +9,11 @@ description = "Middleware between Claude Code CLI (Anthropic API) and NVIDIA NIM
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi[standard]>=0.136.1",
+    # Plain fastapi, not fastapi[standard]: the [standard] extra pulls in
+    # uvicorn[standard] -> watchfiles (Rust) and httptools (C), neither of which
+    # this project uses. It only calls uvicorn.run(), so those native builds were
+    # pure overhead and the sole reason a clean `uv sync` required MSVC.
+    "fastapi>=0.136.1",
     "uvicorn>=0.46.0",
     "httpx[socks]>=0.28.1",
     "markdown-it-py>=3.0.0",
