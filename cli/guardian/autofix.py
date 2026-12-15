@@ -143,8 +143,21 @@ def apply_auto_fixes(
         for finding, fix in plan.entries
         if finding.is_fixable and finding.fix_command is not None
     ]
+    # ASK/NEVER findings must surface even when they carry no fix_command, so the
+    # user learns a sensitive problem was seen rather than getting silence.
+    reported = tuple(
+        BlockedAction(
+            code=finding.code,
+            tier=classify(finding),
+            reason="requires explicit approval; never applied automatically",
+        )
+        for finding, _ in plan.entries
+        if classify(finding) is not Tier.AUTO
+    )
     if not candidates:
-        return FixOutcome(applied=(), blocked=(), ok=True, reason="nothing to fix")
+        return FixOutcome(
+            applied=(), blocked=reported, ok=True, reason="nothing to auto-fix"
+        )
 
     prepared = prepare_autofix_branch(cwd)
     if prepared is None:
@@ -185,7 +198,7 @@ def apply_auto_fixes(
     )
     return FixOutcome(
         applied=tuple(applied),
-        blocked=(),
+        blocked=reported,
         ok=True,
         reason=f"applied {len(applied)} fix(es) on {branch}",
     )
