@@ -17,7 +17,6 @@ from cli.guardian import (
     count_by_severity,
     describe_plan,
     plan_for_command,
-    plan_for_destination,
     run_checks,
 )
 from cli.guardian.detectors import (
@@ -192,14 +191,15 @@ def test_empty_destination_flagged() -> None:
 
 
 def test_wrong_profile_destination_flagged() -> None:
-    check = DestinationCheck(destination="C:/Users/ribobabai/projects")
+    check = DestinationCheck(destination="C:/Users/somebody/projects", os_user="me")
     (finding,) = check.run(_context())
     assert finding.code == "destination_wrong_profile"
-    assert finding.destination is not None
+    assert finding.destination == "C:/Users/me/..."
 
 
 def test_valid_destination_is_clean() -> None:
-    check = DestinationCheck(destination="C:/Users/LENOVO/projects/site")
+    """Machine-independent: inject the profile name instead of reading the OS."""
+    check = DestinationCheck(destination="C:/Users/me/projects/site", os_user="me")
     assert check.run(_context()) == ()
 
 
@@ -282,7 +282,13 @@ def test_plan_for_command_end_to_end() -> None:
 
 
 def test_plan_for_destination_end_to_end() -> None:
-    plan = plan_for_destination("C:/Users/ribobabai/projects")
+    from cli.guardian.detectors import DestinationCheck
+
+    check = DestinationCheck(
+        destination="C:/Users/someone-else/projects",
+        os_user="me",
+    )
+    plan = build_plan(run_checks([check], _context()))
     assert "destination_wrong_profile" in [f.code for f in plan.findings]
 
 
