@@ -39,3 +39,8 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# A stray nested copy of this repo (an accidental clone/extract into the
+# working directory). Untracked, but it makes bare `ty check` scan two copies
+# of the project and report duplicate diagnostics.
+/free-claude-code/
