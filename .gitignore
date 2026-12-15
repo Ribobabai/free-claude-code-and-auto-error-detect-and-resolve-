@@ -1,0 +1,41 @@
+# Secrets and local configuration. Never commit these: the README's setup
+# instructs `cp .env.example .env`, so .env is always local.
+.env
+.env.*
+!.env.example
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Guardian runtime artifacts. guardian.log records actions taken against this
+# repository and is machine-local; it must not be committed.
+guardian.log
+
+# Agent scratch space, created from CLAUDE_WORKSPACE.
+agent_workspace/
+
+# Logs
+*.log
+server.*.log
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
