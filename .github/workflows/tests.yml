@@ -1,0 +1,70 @@
+name: Tests
+
+# Enforces the checks AGENTS.md requires, in its stated order:
+#   uv run ruff format, uv run ruff check, uv run ty check, uv run pytest
+#
+# AGENTS.md line 16 says "all 5 checks are enforced in tests.yml". Counting the
+# commands it lists, there are four; `ruff format` is a formatter and `ruff
+# check` a linter, so a fifth distinct gate does not exist in the documented
+# list. Rather than duplicate a step to manufacture a fifth, this workflow runs
+# the four real checks as four separately-named steps so a failure names the
+# gate that broke. See the note in this repo's PLAN.md before changing it.
+#
+# Runs on push to any branch and on pull requests targeting main, so a failing
+# check blocks merge.
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  # Cancel superseded runs on the same ref so a new push does not queue behind
+  # an outdated one.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: ruff format, ruff check, ty, pytest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Pin Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      # Installed from uv.lock so CI is reproducible. The voice extras are
+      # deliberately omitted: they pull torch/transformers and are not needed
+      # for these checks.
+      - name: Sync dependencies
+        run: uv sync --frozen --all-groups
+
+      - name: ruff format (must be clean)
+        run: uv run ruff format --check .
+
+      - name: ruff check (lint)
+        run: uv run ruff check .
+
+      - name: ty check (types)
+        run: uv run ty check
+
+      - name: pytest
+        run: uv run pytest -q
+        env:
+          # Keep the tree clean and stop stray bytecode from being cached.
+          PYTHONDONTWRITEBYTECODE: "1"

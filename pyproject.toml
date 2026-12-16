@@ -27,6 +27,7 @@ dependencies = [
 [project.scripts]
 free-claude-code = "cli.entrypoints:serve"
 fcc-init = "cli.entrypoints:init"
+guardian = "cli.guardian.cli:main"
 
 [project.optional-dependencies]
 voice = [
