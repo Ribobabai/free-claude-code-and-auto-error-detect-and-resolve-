@@ -5,8 +5,8 @@ The package has two halves:
 - Read-only inspection (:mod:`.checks`, :mod:`.detectors`, :mod:`.runner`,
   :mod:`.report`) that reports findings and staged fixes, and never executes
   anything.
-- Opt-in autofix (:mod:`.autofix`) that applies **AUTO-tier** findings only, on a
-  dedicated branch with a rollback point, and only when every check still passes.
+- Opt-in autofix (:mod:`.autofix`) that edits ``.env`` for **AUTO-tier** findings
+  only, and restores it unless every check still passes.
   ASK and NEVER findings are never applied without explicit human approval.
 
 Nothing here reads a real credential: config values reach the checks only when
@@ -19,7 +19,6 @@ from .autofix import (
     FixOutcome,
     apply_auto_fixes,
     classify,
-    prepare_autofix_branch,
     rollback,
     run_guardian_suite,
 )
@@ -87,7 +86,6 @@ __all__ = [
     "plan_for_command",
     "plan_for_destination",
     "plan_to_dict",
-    "prepare_autofix_branch",
     "read_git_state",
     "read_log",
     "render_json",

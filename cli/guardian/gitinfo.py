@@ -69,16 +69,6 @@ def _git(cwd: str, *args: str) -> str | None:
     return completed.stdout.strip()
 
 
-def commit_snapshot(cwd: str = ".", message: str = "guardian: snapshot") -> bool:
-    """Commit all staged work so it can be rolled back to.
-
-    Returns True when a commit was made. This is the only mutating helper here and
-    is used solely by the AUTO fix flow to create a rollback point.
-    """
-    _git(cwd, "add", "-A")
-    return _git(cwd, "commit", "-m", message) is not None
-
-
 def reset_hard(cwd: str = ".", ref: str = "HEAD") -> bool:
     """Reset the working tree to ``ref``. Used only to roll back a failed fix."""
     return _git(cwd, "reset", "--hard", ref) is not None

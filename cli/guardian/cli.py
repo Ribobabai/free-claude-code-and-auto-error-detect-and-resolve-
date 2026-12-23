@@ -6,8 +6,8 @@ fix plan without executing anything. Exit codes are 0 (clean), 1 (warning), and
 2 (error).
 
 ``fix`` applies AUTO-tier findings only when ``GUARDIAN_AUTOFIX`` is not ``0``.
-It never applies ASK or NEVER findings, and never applies anything without a
-branch and rollback point in place. ASK/Never findings are reported for you to
+It edits ``.env`` only, runs no git commands, and restores the file if checks
+fail. It never applies ASK or NEVER findings. ASK/Never findings are reported for you to
 act on yourself; this command will not apply them on your behalf.
 """
 
@@ -194,7 +194,7 @@ def _fix(
         for action in outcome.applied:
             print(f"applied: {action.detail}")
         for action in outcome.blocked:
-            print(f"blocked ({action.tier.value}): {action.code} - {action.reason}")
+            print(f"not applied ({action.tier.value}): {action.code} - {action.reason}")
         if outcome.reason:
             print(outcome.reason)
     return 0 if outcome.ok else 2
