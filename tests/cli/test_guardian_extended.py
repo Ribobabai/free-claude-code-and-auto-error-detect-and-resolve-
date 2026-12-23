@@ -275,12 +275,38 @@ def test_autofix_refused_when_read_only() -> None:
     assert "read-only" in outcome.reason
 
 
-def test_autofix_refused_without_git(tmp_path: Path) -> None:
+def test_autofix_without_env_file_changes_nothing(tmp_path: Path) -> None:
     plan = plan_for_command("cd C:/Users/me/My Sites/app")
     outcome = apply_auto_fixes(plan, cwd=str(tmp_path), autofix_enabled=True)
-    assert outcome.ok is False
     assert outcome.applied == ()
-    assert "rollback" in outcome.reason
+    assert "nothing was changed" in outcome.reason
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("passes", [True, False])
+def test_autofix_edits_env_only_when_checks_pass(
+    temp_git_repo: Path, monkeypatch: pytest.MonkeyPatch, passes: bool
+) -> None:
+    from cli.guardian import autofix
+
+    monkeypatch.setattr(autofix, "run_guardian_suite", lambda cwd: passes)
+    env_file = temp_git_repo / ".env"
+    before = b'A=1\r\nANTHROPIC_BASE_URL="http://localhost:8082/v1" # proxy\r\n'
+    env_file.write_bytes(before)
+    (temp_git_repo / "draft.txt").write_text("unfinished", encoding="utf-8")
+    head = current_commit(str(temp_git_repo))
+    plan = plan_for_command(
+        "echo hi", env={"ANTHROPIC_BASE_URL": "http://localhost:8082/v1"}
+    )
+
+    outcome = apply_auto_fixes(plan, cwd=str(temp_git_repo))
+
+    fixed = before.replace(b"/v1", b"")
+    assert env_file.read_bytes() == (fixed if passes else before)
+    assert bool(outcome.applied) is passes
+    assert outcome.ok is passes
+    assert current_commit(str(temp_git_repo)) == head
+    assert read_git_state(str(temp_git_repo)).branch == "main"
 
 
 def test_ask_findings_are_never_in_auto_allowlist() -> None:
