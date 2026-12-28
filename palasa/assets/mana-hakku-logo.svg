@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Mana Hakku farmer logo</title>
+  <desc id="desc">Pixel-art Andhra farmer in green fields under a warm sunrise.</desc>
+  <rect width="512" height="512" rx="56" fill="#fff7df"/>
+  <rect x="32" y="32" width="448" height="448" rx="40" fill="#f7b43c"/>
+  <rect x="32" y="278" width="448" height="202" fill="#1f7a3f"/>
+  <rect x="32" y="338" width="448" height="142" fill="#4d9138"/>
+  <circle cx="384" cy="140" r="72" fill="#ffd978"/>
+  <rect x="48" y="292" width="416" height="16" fill="#a8d46b"/>
+  <rect x="48" y="356" width="416" height="16" fill="#a8d46b"/>
+  <rect x="48" y="420" width="416" height="16" fill="#a8d46b"/>
+  <g shape-rendering="crispEdges">
+    <rect x="190" y="122" width="132" height="28" fill="#5a3218"/>
+    <rect x="174" y="150" width="164" height="28" fill="#7b4725"/>
+    <rect x="206" y="178" width="100" height="28" fill="#d9aa69"/>
+    <rect x="190" y="206" width="132" height="92" fill="#c9854e"/>
+    <rect x="174" y="238" width="164" height="60" fill="#c9854e"/>
+    <rect x="206" y="238" width="28" height="28" fill="#3a2415"/>
+    <rect x="278" y="238" width="28" height="28" fill="#3a2415"/>
+    <rect x="238" y="278" width="52" height="20" fill="#6b4423"/>
+    <rect x="154" y="298" width="204" height="116" fill="#fff4df"/>
+    <rect x="170" y="314" width="172" height="84" fill="#f2bf67"/>
+    <rect x="206" y="414" width="96" height="48" fill="#e3a044"/>
+    <rect x="130" y="334" width="40" height="96" fill="#8a2b06"/>
+    <rect x="342" y="334" width="40" height="96" fill="#8a2b06"/>
+  </g>
+  <rect x="76" y="92" width="38" height="20" fill="#14562d"/>
+  <rect x="58" y="108" width="74" height="20" fill="#14562d"/>
+  <rect x="88" y="126" width="44" height="20" fill="#14562d"/>
+  <text x="256" y="492" text-anchor="middle" font-family="Nirmala UI, system-ui" font-size="34" font-weight="800" fill="#fff">మన హక్కు | మన ఊరు</text>
+</svg>

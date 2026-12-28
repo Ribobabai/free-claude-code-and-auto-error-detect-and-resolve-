@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>బస్సు డ్రైవ్ — Drive the Bus</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          బస్సు డ్రైవ్
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Drive the Bus</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">గుంటలను తప్పించండి · గ్రామంలోని ప్రజలను దాటి స్టాప్‌కు చేరుకోండి</p>
+        <p class="hint">Dodge the potholes and reach the stop with your passengers.</p>
+        <div class="score-line" id="score">దూరం 0 · Distance 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Drive the Bus game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const LANES = [58, 128, 198, 268];       // screen x of each lane centre
+        const OBSTACLES = ["🕳️", "🐄", "🛺"];
+        const STOPS = ["🚏", "🏫", "🏥", "🛒"];
+
+        let bus, road, obstacles, state, score, speed, distance, tick;
+
+        function reset() {
+          bus = { lane: 1, x: LANES[1], y: 300 };
+          road = { offset: 0 };
+          obstacles = [];
+          state = "playing";
+          score = 0;
+          distance = 0;
+          speed = 2.6;
+          tick = 0;
+          updateScore();
+        }
+
+        function updateScore() {
+          scoreEl.textContent = `దూరం ${distance} · Distance ${distance}`;
+        }
+
+        function move(dir) {
+          if (state !== "playing") return;
+          if (dir === "left" && bus.lane > 0) bus.lane -= 1;
+          if (dir === "right" && bus.lane < LANES.length - 1) bus.lane += 1;
+          bus.x = LANES[bus.lane];
+        }
+
+        function spawnObstacle() {
+          const lane = Math.floor(Math.random() * LANES.length);
+          obstacles.push({
+            x: LANES[lane],
+            lane,
+            y: -30,
+            glyph: OBSTACLES[Math.floor(Math.random() * OBSTACLES.length)],
+          });
+        }
+
+        function spawnStop() {
+          obstacles.push({ x: LANES[Math.floor(Math.random() * LANES.length)], y: -30, glyph: STOPS[Math.floor(Math.random() * STOPS.length)], stop: true });
+        }
+
+        function step() {
+          tick += 1;
+          road.offset = (road.offset + speed) % 40;
+          if (tick % 62 === 0) spawnObstacle();
+          if (tick % 190 === 0) spawnStop();
+
+          for (const o of obstacles) o.y += speed;
+          obstacles = obstacles.filter((o) => o.y < cv.height + 30);
+
+          distance += 1;
+          if (distance % 60 === 0) {
+            speed = Math.min(7, speed + 0.25);
+            updateScore();
+          }
+
+          for (const o of obstacles) {
+            if (o.lane === bus.lane && Math.abs(o.y - bus.y) < 26) {
+              if (o.stop) {
+                o.y = cv.height + 40;
+                score += 5;
+                updateScore();
+              } else {
+                state = "over";
+              }
+            }
+          }
+        }
+
+        function draw() {
+          // road + shoulder
+          ctx.fillStyle = "#b9b2a4";
+          ctx.fillRect(24, 0, cv.width - 48, cv.height);
+          ctx.fillStyle = "#8a8378";
+          ctx.fillRect(0, 0, 24, cv.height);
+          ctx.fillRect(cv.width - 24, 0, 24, cv.height);
+
+          // dashed lines between lanes
+          ctx.fillStyle = "#fff";
+          for (let i = 1; i < LANES.length; i++) {
+            for (let y = -40; y < cv.height; y += 40) {
+              ctx.fillRect((LANES[i] + LANES[i - 1]) / 2 - 2, y + road.offset, 4, 20);
+            }
+          }
+
+          // village sky strip
+          ctx.font = "16px serif";
+          ["🌾", "🌴", "🏠", "🌳"].forEach((v, i) => ctx.fillText(v, 20 + i * 80, 24));
+
+          for (const o of obstacles) {
+            ctx.font = "24px serif";
+            ctx.textAlign = "center";
+            ctx.fillText(o.glyph, o.x, o.y);
+            ctx.textAlign = "left";
+          }
+
+          ctx.font = "38px serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🚌", bus.x, bus.y);
+          ctx.textAlign = "left";
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.6)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.font = "bold 22px sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("ఆగిపోయింది!", cv.width / 2, cv.height / 2 - 4);
+            ctx.font = "16px sans-serif";
+            ctx.fillText(`దూరం ${distance} · Distance ${distance}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("మళ్లీ మొదలుపెట్టండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+
+          requestAnimationFrame(draw);
+        }
+
+        function loop() {
+          if (state === "playing") step();
+          requestAnimationFrame(loop);
+        }
+
+        const chrome = window.PalasaGameChrome;
+        if (chrome) {
+          chrome.boot();
+          chrome.controls("pad", { onDir: move });
+          chrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "బస్సు డ్రైవ్. గుంటలను మరియు ఆవులను తప్పించండి. స్టాప్‌లో ప్రజలను దింపండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+        loop();
+      })();
+    </script>
+  </body>
+</html>

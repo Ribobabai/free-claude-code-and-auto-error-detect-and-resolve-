@@ -12,6 +12,7 @@ from loguru import logger
 
 from config.logging_config import configure_logging
 from config.settings import get_settings
+from mana_hakku.app import init_mana_hakku, mount_mana_hakku_frontend
 from providers.exceptions import ProviderError
 
 from .routes import router
@@ -46,6 +47,8 @@ def create_app() -> FastAPI:
 
     # Register routes
     app.include_router(router)
+    init_mana_hakku(app)
+    mount_mana_hakku_frontend(app)
 
     # Exception handlers
     @app.exception_handler(RequestValidationError)

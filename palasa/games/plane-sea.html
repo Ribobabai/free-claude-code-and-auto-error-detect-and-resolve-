@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>సముద్రం పై విమానం — Plane over the Sea</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          సముద్రం పై విమానం
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Plane over the Sea</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">పక్షులను మరియు మేఘాలను తప్పించండి — పలాస కొండల దండయాత్ర లాగా ఎగురుడీండి</p>
+        <p class="hint">Fly and dodge the birds and clouds, Palasa coast style.</p>
+        <div class="score-line" id="score">దూరం 0 · Distance 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Plane over the Sea game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const HAZARDS = ["🐦", "☁️", "🪁"];
+
+        let plane, hazards, state, distance, speed, tick, waves;
+
+        function reset() {
+          plane = { x: 90, y: 170 };
+          hazards = [];
+          state = "playing";
+          distance = 0;
+          speed = 3.2;
+          tick = 0;
+          waves = 0;
+          scoreEl.textContent = "దూరం 0 · Distance 0";
+        }
+
+        function onDir(dir) {
+          if (state !== "playing") return;
+          if (dir === "up") plane.y = Math.max(30, plane.y - 22);
+          if (dir === "down") plane.y = Math.min(cv.height - 60, plane.y + 22);
+        }
+
+        function spawn() {
+          hazards.push({ x: cv.width + 20, y: 60 + Math.random() * (cv.height - 150), glyph: HAZARDS[Math.floor(Math.random() * HAZARDS.length)] });
+        }
+
+        function step() {
+          tick += 1;
+          waves = (waves + 2) % (Math.PI * 2);
+          if (tick % 50 === 0) spawn();
+          for (const h of hazards) h.x -= speed;
+          hazards = hazards.filter((h) => h.x > -30);
+          distance += 1;
+          if (distance % 45 === 0) speed = Math.min(7.6, speed + 0.25);
+          if (distance % 20 === 0) scoreEl.textContent = `దూరం ${distance} · Distance ${distance}`;
+          for (const h of hazards) {
+            if (Math.abs(h.x - plane.x) < 22 && Math.abs(h.y - plane.y) < 20) state = "over";
+          }
+        }
+
+        function draw() {
+          // sea + sky
+          ctx.fillStyle = "#bfe6ff";
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = "#3f88c5";
+          for (let i = 0; i < 6; i++) {
+            const y = cv.height - 100 + i * 18 + Math.sin(waves + i) * 3;
+            ctx.fillRect(0, y, cv.width, 6);
+          }
+          ctx.fillStyle = "#e8d9a8";
+          ctx.fillRect(0, cv.height - 40, cv.width, 40);
+
+          // coastline palms
+          ctx.font = "18px serif";
+          for (let i = 0; i < 5; i++) ctx.fillText("🌴", 20 + i * 76, cv.height - 46);
+
+          ctx.font = "22px serif";
+          ctx.textAlign = "center";
+          for (const h of hazards) ctx.fillText(h.glyph, h.x, h.y);
+          ctx.font = "30px serif";
+          ctx.fillText("✈️", plane.x, plane.y);
+          ctx.textAlign = "left";
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.62)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "bold 22px sans-serif";
+            ctx.fillText("విమానం కిందపడిపోయింది!", cv.width / 2, cv.height / 2 - 6);
+            ctx.font = "16px sans-serif";
+            ctx.fillText(`దూరం ${distance} · Distance ${distance}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("మళ్లీ మొదలుపెట్టండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+          requestAnimationFrame(draw);
+        }
+
+        function loop() {
+          if (state === "playing") step();
+          requestAnimationFrame(loop);
+        }
+
+        const chrome = window.PalasaGameChrome;
+        if (chrome) {
+          chrome.controls("pad", { onDir });
+          chrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "సముద్రం పై విమానం. పక్షులను మరియు మేఘాలను తప్పించండి. పైకి జరిగితే పై బటన్ నొక్కండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+        loop();
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>కారు డ్రైవ్ — Drive the Car</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          కారు డ్రైవ్
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Drive the Car</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">ఆవు, గాడు మరియు గాడిదాలను తప్పించండి</p>
+        <p class="hint">Dodge the cows and carts and keep driving.</p>
+        <div class="score-line" id="score">దూరం 0 · Distance 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Drive the Car game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const LANES = [58, 128, 198, 268];
+        const BLOCKERS = ["🐄", "🐂", "🛺", "🐐"];
+
+        let car, obstacles, state, distance, speed, tick, roadOffset;
+
+        function reset() {
+          car = { lane: 1, x: LANES[1], y: 300 };
+          obstacles = [];
+          state = "playing";
+          distance = 0;
+          speed = 3;
+          tick = 0;
+          roadOffset = 0;
+          scoreEl.textContent = "దూరం 0 · Distance 0";
+        }
+
+        function move(dir) {
+          if (state !== "playing") return;
+          if (dir === "left" && car.lane > 0) car.lane -= 1;
+          if (dir === "right" && car.lane < LANES.length - 1) car.lane += 1;
+          car.x = LANES[car.lane];
+        }
+
+        function spawn() {
+          const lane = Math.floor(Math.random() * LANES.length);
+          obstacles.push({ x: LANES[lane], lane, y: -30, glyph: BLOCKERS[Math.floor(Math.random() * BLOCKERS.length)] });
+        }
+
+        function step() {
+          tick += 1;
+          roadOffset = (roadOffset + speed) % 40;
+          if (tick % 58 === 0) spawn();
+          for (const o of obstacles) o.y += speed;
+          obstacles = obstacles.filter((o) => o.y < cv.height + 30);
+          distance += 1;
+          if (distance % 50 === 0) speed = Math.min(7.5, speed + 0.25);
+          if (distance % 20 === 0) scoreEl.textContent = `దూరం ${distance} · Distance ${distance}`;
+          for (const o of obstacles) {
+            if (o.lane === car.lane && Math.abs(o.y - car.y) < 26) state = "over";
+          }
+        }
+
+        function draw() {
+          ctx.fillStyle = "#9aa3ad";
+          ctx.fillRect(24, 0, cv.width - 48, cv.height);
+          ctx.fillStyle = "#77727a";
+          ctx.fillRect(0, 0, 24, cv.height);
+          ctx.fillRect(cv.width - 24, 0, 24, cv.height);
+          ctx.fillStyle = "#fff";
+          for (let i = 1; i < LANES.length; i++) {
+            for (let y = -40; y < cv.height; y += 40) {
+              ctx.fillRect((LANES[i] + LANES[i - 1]) / 2 - 2, y + roadOffset, 4, 20);
+            }
+          }
+          ctx.font = "16px serif";
+          ["🌾", "🌴", "🏠", "🌳"].forEach((v, i) => ctx.fillText(v, 20 + i * 80, 22));
+          ctx.font = "24px serif";
+          ctx.textAlign = "center";
+          for (const o of obstacles) ctx.fillText(o.glyph, o.x, o.y);
+          ctx.font = "36px serif";
+          ctx.fillText("🚗", car.x, car.y);
+          ctx.textAlign = "left";
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.62)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "bold 22px sans-serif";
+            ctx.fillText("కారు ఆగిపోయింది!", cv.width / 2, cv.height / 2 - 6);
+            ctx.font = "16px sans-serif";
+            ctx.fillText(`దూరం ${distance} · Distance ${distance}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("మళ్లీ మొదలుపెట్టండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+          requestAnimationFrame(draw);
+        }
+
+        function loop() {
+          if (state === "playing") step();
+          requestAnimationFrame(loop);
+        }
+
+        const chrome = window.PalasaGameChrome;
+        if (chrome) {
+          chrome.controls("pad", { onDir: move });
+          chrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "కారు డ్రైవ్. ఆవు మరియు గాడ్లను తప్పించండి. ఎప్పుడూ బ్రేక్ వేసుకోండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+        loop();
+      })();
+    </script>
+  </body>
+</html>

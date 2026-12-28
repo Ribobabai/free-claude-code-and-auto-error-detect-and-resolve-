@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ట్రాఫిక్ మ్యానర్స్ — Traffic Manners</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          ట్రాఫిక్ మ్యానర్స్
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Traffic Manners</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">కలపు వద్ద గాడ్సు మీద వాహనాలను ఆపి, మనుషులు దాటేలా చూడండి</p>
+        <p class="hint">Hold the traffic so the cows and people cross safely.</p>
+        <div class="score-line" id="score">దాటినవి 0 · Crossed 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Traffic Manners game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const CROSS_Y = 190;
+        const CROSSERS = ["🧑", "🧒", "🐄", "🐃"];
+
+        let signal, traffic, crossers, state, crossed, ticks, missed;
+
+        function reset() {
+          signal = "go";                 // "go" = cars may run, "stop" = held for the crossing
+          traffic = [];
+          crossers = [];
+          state = "playing";
+          crossed = 0;
+          ticks = 0;
+          missed = 0;
+          scoreEl.textContent = "దాటినవి 0 · Crossed 0";
+        }
+
+        function onDir(dir) {
+          if (state !== "playing") return;
+          // Any direction toggles the signal, which is the whole game: a child
+          // learns "hold the traffic, let the people pass".
+          signal = signal === "go" ? "stop" : "go";
+        }
+
+        function spawnCar() {
+          const fromLeft = Math.random() < 0.5;
+          traffic.push({
+            x: fromLeft ? -20 : cv.width + 20,
+            dir: fromLeft ? 1 : -1,
+            glyph: Math.random() < 0.5 ? "🚗" : "🚌",
+            honked: false,
+          });
+        }
+
+        function spawnCrosser() {
+          crossers.push({
+            x: 60 + Math.random() * 200,
+            y: -20,
+            glyph: CROSSERS[Math.floor(Math.random() * CROSSERS.length)],
+            safe: false,
+          });
+        }
+
+        function step() {
+          ticks += 1;
+          const speed = signal === "stop" ? 0 : 1.6;
+          for (const t of traffic) t.x += t.dir * speed;
+          traffic = traffic.filter((t) => t.x > -40 && t.x < cv.width + 40);
+          if (ticks % 46 === 0) spawnCar();
+          if (ticks % 70 === 0) spawnCrosser();
+
+          for (const c of crossers) {
+            if (c.safe) continue;
+            c.y += 1.5;
+            /* A person is struck only when the traffic is still running, so the
+               lesson lands: hold the signal, and nobody gets hurt. */
+            const inCarLane = c.y > 126 && c.y < 168;
+            for (const t of traffic) {
+              if (signal === "go" && inCarLane && Math.abs(t.x - c.x) < 18) {
+                c.y = -20;
+                c.safe = true;
+                missed += 1;
+                if (missed >= 3) state = "over";
+              }
+            }
+            if (c.y > CROSS_Y + 40 && !c.safe) {
+              c.safe = true;
+              crossed += 1;
+              scoreEl.textContent = `దాటినవి ${crossed} · Crossed ${crossed}`;
+            }
+          }
+          crossers = crossers.filter((c) => c.y < cv.height + 40);
+        }
+
+        function draw() {
+          // crossing + roads
+          ctx.fillStyle = "#efe7d2";
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = "#9aa0a6";
+          ctx.fillRect(0, 110, cv.width, 50);
+          ctx.fillRect(0, 220, cv.width, 50);
+          ctx.fillStyle = "#fff";
+          for (let i = 1; i < 6; i++) ctx.fillRect(i * 50, 132, 20, 4);
+          for (let i = 1; i < 6; i++) ctx.fillRect(i * 50, 242, 20, 4);
+          ctx.fillStyle = "#d8d2c4";
+          ctx.fillRect(0, CROSS_Y, cv.width, 30);
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 3;
+          for (let x = 8; x < cv.width; x += 22) {
+            ctx.beginPath();
+            ctx.moveTo(x, CROSS_Y);
+            ctx.lineTo(x + 12, CROSS_Y + 30);
+            ctx.stroke();
+          }
+
+          // signal
+          ctx.fillStyle = "#2b2b2b";
+          ctx.fillRect(cv.width - 46, 40, 26, 52);
+          ctx.fillStyle = signal === "go" ? "#3ecf5a" : "#ff3b30";
+          ctx.beginPath();
+          ctx.arc(cv.width - 33, 66, 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(signal === "go" ? "GO" : "STOP", cv.width - 33, 106);
+          ctx.textAlign = "left";
+
+          ctx.font = "22px serif";
+          for (const t of traffic) ctx.fillText(t.glyph, t.x, CROSS_Y + 40);
+          for (const c of crossers) ctx.fillText(c.glyph, c.x, c.y);
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.62)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "bold 20px sans-serif";
+            ctx.fillText("ప్రమాదం జరిగింది!", cv.width / 2, cv.height / 2 - 8);
+            ctx.font = "15px sans-serif";
+            ctx.fillText(`దాటినవి ${crossed} · Crossed ${crossed}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("గాడ్సు ముందు ఆపండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+          requestAnimationFrame(draw);
+        }
+
+        function loop() {
+          if (state === "playing") step();
+          requestAnimationFrame(loop);
+        }
+
+        const chrome = window.PalasaGameChrome;
+        if (chrome) {
+          chrome.boot();
+          chrome.controls("pad", { onDir });
+          chrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "ట్రాఫిక్ మ్యానర్స్. మనుషులు మరియు ఆవులు దాటే సమయంలో విద్యుత్ దీపాన్ని ఆకుపరచండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+        loop();
+      })();
+    </script>
+  </body>
+</html>

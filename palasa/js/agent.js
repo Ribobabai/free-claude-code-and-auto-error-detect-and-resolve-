@@ -16,6 +16,12 @@
   const U = window.PalasaUI;
   const I = window.PalasaI18n;
 
+  /* Live field reads — a re-render mid-message must not lose what someone typed. */
+  function fieldValue(id) {
+    const node = document.getElementById(id);
+    return node && typeof node.value === "string" ? node.value : "";
+  }
+
   let tab = "live";
   let recorder = null;
 
@@ -55,6 +61,10 @@
     introEn: "Namaskaram. I am Suryakala from the mandal office. What is your problem? Tell me in Telugu.",
   };
 
+  const TAKE_TOKEN = { te: "టోకెన్ తీసుకోండి", en: "Take a token", route: "token" };
+  const OPEN_SOS = { te: "SOS సహాయం పొందండి", en: "Open SOS help", route: "sos" };
+  const VIEW_JOBS = { te: "ఉద్యోగాలు చూడండి", en: "View jobs", route: "business" };
+
   function liveAgent() {
     const box = U.el("section", { class: "card" });
     const cardRow = U.el("div", { class: "card team-card", style: "margin-bottom:12px;" });
@@ -74,7 +84,7 @@
     const err = U.el("p", { class: "error-text hidden", id: "agent-error" }, []);
     const send = U.el("button", { class: "btn btn-green", type: "button" }, [`💬 ${I.t("agent.send")}`]);
     send.addEventListener("click", () => {
-      const text = (ta.value || "").trim();
+      const text = (fieldValue("agent-input") || ta.value || "").trim();
       if (text.length < 3) {
         err.textContent = "కొంచెం రాయండి / write a little more";
         err.classList.remove("hidden");
@@ -86,7 +96,8 @@
       const ivl = window.setTimeout(() => {
         const typing = log.querySelector(".typing");
         if (typing) typing.remove();
-        log.append(agentBubble(replyFor(text)));
+        const reply = replyFor(text);
+        log.append(agentBubble(reply.te, reply.en, reply.choices));
         log.scrollIntoView({ behavior: "smooth", block: "end" });
       }, 1200);
       log.append(typingBubble(ivl));
@@ -105,7 +116,7 @@
     return item;
   }
 
-  function agentBubble(te, en) {
+  function agentBubble(te, en, choices) {
     const item = U.el("div", { class: "chat-item" });
     const head = U.el("div", { class: "chat-head" });
     head.append(U.el("span", { class: "chat-village" }, [AGENT.nameTe]));
@@ -115,6 +126,18 @@
     const body = U.el("p", { class: "chat-body" }, [te]);
     const en2 = U.el("p", { class: "meta" }, [en]);
     item.append(head, body, en2);
+    if (choices && choices.length) {
+      const row = U.el("div", { class: "btn-row" });
+      for (const choice of choices) {
+        const button = U.el("button", { class: "btn btn-ghost", type: "button" }, [
+          choice.te,
+          U.el("span", { class: "en", style: "display:block;" }, [choice.en]),
+        ]);
+        button.addEventListener("click", () => U.go(choice.route));
+        row.append(button);
+      }
+      item.append(row);
+    }
     return item;
   }
 
@@ -137,6 +160,7 @@
           "ఇది తీవ్ర సమస్య. ఇది నేరం అని భావించారా? ఈ సమస్యను నేరుగా పోలీస్‌కు మరియు మండల అధ్యక్షుడికి పంపుతాను. ఇప్పుడే టోకెన్ తీసుకోండి.",
         en:
           "This is serious. If you believe this is a crime, I will send it straight to the police and to the mandal president. Take a token now.",
+        choices: [TAKE_TOKEN],
       };
     }
     if (isWater(text)) return deskReply("నీటి శాఖ", "Water desk", "స్నానం తాగునీరు, నీటి పైప్", "drinking water, broken pipe");
@@ -150,6 +174,7 @@
           "మీకు సహాయం కావాలంటే మహిళా సురక్ష SOS బటన్‌ను నొక్కండి. ఈ సంఖ్యలు ఎల్లప్పుడూ అందుబాటులో ఉంటాయి — 🌸 మహిళా సురక్ష తండ.",
         en:
           "If you need help, press the women's safety SOS button. The team is always reachable.",
+        choices: [OPEN_SOS],
       };
     }
     if (isJob(text)) {
@@ -158,6 +183,7 @@
           "ఉద్యోగాల కోసం ‘వ్యాపారాలు & ఉద్యోగాలు’ పేజీలో యువక విభాగాన్ని చూడండి. మీకు దరఖాస్తు రాయడం లేదన్న పేరు లేదు — మార్గదర్శక డెస్క్ ఉంది.",
         en:
           "For jobs, open the youth section of ‘Business & jobs’. There is a guidance desk that will help you apply.",
+        choices: [VIEW_JOBS],
       };
     }
     return {
@@ -165,6 +191,7 @@
         "మీ సందేశం నమోదైంది. ఇది శాఖ వివరంతో టోకెన్ తీసుకుని పంపండి. అసిస్టెంట్ ఫోన్‌లో తక్షణమే దృశ్యమానం అవుతుంది.",
       en:
         "Noted. Please take a token with the right topic so it reaches the correct desk. The assistant sees it instantly.",
+      choices: [TAKE_TOKEN],
     };
   }
 
@@ -172,6 +199,7 @@
     return {
       te: `ఈ సమస్య ${te}కు వెళ్లాలి. ${items} సంబంధించినదైతే టోకెన్ తీసుకుని ఈ విషయాన్ని ఎంచుకోండి.`,
       en: `This belongs with the ${en}. Pick that topic when taking a token if it concerns ${itemsEn}.`,
+      choices: [TAKE_TOKEN],
     };
   }
 
@@ -223,7 +251,9 @@
         recorder.stop();
         return;
       }
-      if (phone.value.trim().length < 10 || !villageSel.value) {
+      const phoneText = (fieldValue("call-phone") || phone.value || "").trim();
+      const village = fieldValue("call-village") || villageSel.value || "";
+      if (phoneText.length < 10 || !village) {
         U.toast("ఫోన్ నంబర్ మరియు గ్రామం అవసరం / phone number and village are needed");
         return;
       }
@@ -242,7 +272,7 @@
           rec.onstop = () => {
             stream.getTracks().forEach((t) => t.stop());
             const seconds = Math.max(1, Math.round(chunks.reduce((n, c) => n + c.size, 0) / 16000));
-            saveCall(villageSel.value, phone.value.trim(), seconds);
+            saveCall(fieldValue("call-village") || villageSel.value, fieldValue("call-phone") || phone.value, seconds);
             stateEl.textContent = `${I.t("agent.recorded")} — ${seconds}s`;
             btn.textContent = `📞 ${I.t("agent.start")}`;
           };

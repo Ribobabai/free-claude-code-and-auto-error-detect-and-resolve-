@@ -33,6 +33,11 @@ agent_workspace/
 *.log
 server.*.log
 
+# Mana Hakku local database and WAL files
+mana_hakku.db
+mana_hakku.db-shm
+mana_hakku.db-wal
+
 # Editor and OS noise
 .DS_Store
 Thumbs.db

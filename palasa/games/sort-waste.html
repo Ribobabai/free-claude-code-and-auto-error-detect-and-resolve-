@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>చెత్త వేరు చేయండి — Sort the Waste</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .bins { display: flex; gap: 10px; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+      .bin-btn {
+        min-width: 90px;
+        min-height: 90px;
+        border-radius: 16px;
+        border: 3px solid var(--ink);
+        background: #fff;
+        font-size: 30px;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+        line-height: 1.1;
+        padding: 6px;
+      }
+      .bin-btn small { font-size: 11px; font-weight: 800; display: block; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          చెత్త వేరు చేయండి
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Sort the Waste</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">ప్రతి వస్తువును సరైన బిన్‌లో పెట్టండి — ప్లాస్టిక్, కాగితం, తడి చెత్త</p>
+        <p class="hint">Drop each item in the right bin — plastic, paper, wet waste.</p>
+        <div class="score-line" id="score">సరైనవి 0 · Correct 0</div>
+        <canvas id="cv" width="320" height="300" aria-label="Sort the Waste game"></canvas>
+        <div class="bins" id="bins"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const KINDS = [
+          { id: "plastic", glyph: "🥤", bin: "plastic", label: "ప్లాస్టిక్ / Plastic" },
+          { id: "plastic2", glyph: "🛍️", bin: "plastic", label: "ప్లాస్టిక్ / Plastic" },
+          { id: "paper", glyph: "📄", bin: "paper", label: "కాగితం / Paper" },
+          { id: "paper2", glyph: "📰", bin: "paper", label: "కాగితం / Paper" },
+          { id: "wet", glyph: "🥬", bin: "wet", label: "తడి చెత్త / Wet waste" },
+          { id: "wet2", glyph: "🍌", bin: "wet", label: "తడి చెత్త / Wet waste" },
+        ];
+
+        const BINS = [
+          { id: "plastic", glyph: "♻️", name: "ప్లాస్టిక్", sub: "Plastic", color: "#0b4a7a" },
+          { id: "paper", glyph: "📄", name: "కాగితం", sub: "Paper", color: "#8a5b00" },
+          { id: "wet", glyph: "🌱", name: "తడి చెత్త", sub: "Wet waste", color: "#14562d" },
+        ];
+
+        let current, correct, wrong, done, state;
+
+        function reset() {
+          current = null;
+          correct = 0;
+          wrong = 0;
+          done = 0;
+          state = "playing";
+          scoreEl.textContent = "సరైనవి 0 · Correct 0";
+          nextItem();
+        }
+
+        function nextItem() {
+          current = KINDS[Math.floor(Math.random() * KINDS.length)];
+        }
+
+        function drop(binId) {
+          if (state !== "playing" || !current) return;
+          if (binId === current.bin) {
+            correct += 1;
+            done += 1;
+            scoreEl.textContent = `సరైనవి ${correct} · Correct ${correct}`;
+            nextItem();
+          } else {
+            wrong += 1;
+            if (wrong >= 5) state = "over";
+          }
+        }
+
+        function buildBins() {
+          const wrap = document.getElementById("bins");
+          wrap.textContent = "";
+          for (const b of BINS) {
+            const btn = document.createElement("button");
+            btn.className = "bin-btn";
+            btn.type = "button";
+            btn.style.borderColor = b.color;
+            btn.append(document.createTextNode(b.glyph));
+            const small = document.createElement("small");
+            small.textContent = b.name;
+            btn.append(small);
+            const sub = document.createElement("small");
+            sub.style.color = "var(--ink-soft)";
+            sub.textContent = b.sub;
+            btn.append(sub);
+            btn.addEventListener("click", () => drop(b.id));
+            wrap.append(btn);
+          }
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = "#efe7d2";
+          ctx.fillRect(0, 0, cv.width, cv.height);
+
+          ctx.fillStyle = "#8a8378";
+          ctx.fillRect(30, 250, 260, 20);
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("ఇది దేనికి? / Which bin?", cv.width / 2, 30);
+          ctx.font = "70px serif";
+          if (current) ctx.fillText(current.glyph, cv.width / 2, 150);
+          ctx.fillStyle = "var(--ink)";
+          ctx.font = "bold 15px sans-serif";
+          ctx.fillText(`${correct} ✚ ${wrong}`, cv.width / 2, cv.height - 18);
+          ctx.textAlign = "left";
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.62)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "bold 20px sans-serif";
+            ctx.fillText("చెత్త తప్పుగా వేసారు!", cv.width / 2, cv.height / 2 - 8);
+            ctx.font = "15px sans-serif";
+            ctx.fillText(`సరైనవి ${correct} · Correct ${correct}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("మళ్లీ మొదలుపెట్టండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+          requestAnimationFrame(draw);
+        }
+
+        buildBins();
+        if (window.PalasaGameChrome) {
+          window.PalasaGameChrome.boot();
+          window.PalasaGameChrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "చెత్త వేరు చేయండి. ప్లాస్టిక్ ఒక్కటే, కాగితం ఒక్కటే, తడి చెత్త ఒక్కటే. గ్రామం శుభ్రంగా ఉంటుంది.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+      })();
+    </script>
+  </body>
+</html>

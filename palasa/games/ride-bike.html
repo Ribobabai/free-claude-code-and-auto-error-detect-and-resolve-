@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>బైక్ సవారీ — Ride the Bike</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          బైక్ సవారీ
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Ride the Bike</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">రోడ్ మీద దూసుకు పోండి — గడ్డులు మరియు నీటిపాతాలను తప్పించండి</p>
+        <p class="hint">Run the road and jump the puddles and pits.</p>
+        <div class="score-line" id="score">దూరం 0 · Distance 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Ride the Bike game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+
+        const GROUND = 306;
+        const THINGS = ["🕳️", "💧", "🐕", "🐔"];
+
+        let bike, things, state, distance, speed, tick, roadOffset, jumping, jumpVy, jumpsLeft;
+
+        function reset() {
+          bike = { x: 70, y: GROUND, lane: 0 };
+          things = [];
+          state = "playing";
+          distance = 0;
+          speed = 3.4;
+          tick = 0;
+          roadOffset = 0;
+          jumping = false;
+          jumpVy = 0;
+          jumpsLeft = 0;
+          scoreEl.textContent = "దూరం 0 · Distance 0";
+        }
+
+        function onDir(dir) {
+          if (state !== "playing") return;
+          if (dir === "up" && !jumping) {
+            jumping = true;
+            jumpVy = -8.6;
+          }
+          // Left/right lean moves the bike along the road like a real rider.
+          if (dir === "left") bike.x = Math.max(30, bike.x - 18);
+          if (dir === "right") bike.x = Math.min(cv.width - 40, bike.x + 18);
+        }
+
+        function spawn() {
+          things.push({ x: cv.width + 20, y: GROUND, glyph: THINGS[Math.floor(Math.random() * THINGS.length)] });
+        }
+
+        function step() {
+          tick += 1;
+          roadOffset = (roadOffset + speed) % 36;
+          if (tick % 56 === 0) spawn();
+          for (const t of things) t.x -= speed;
+          things = things.filter((t) => t.x > -30);
+
+          if (jumping) {
+            bike.y += jumpVy;
+            jumpVy += 0.55;
+            if (bike.y >= GROUND) {
+              bike.y = GROUND;
+              jumping = false;
+              jumpVy = 0;
+            }
+          }
+
+          distance += 1;
+          if (distance % 45 === 0) speed = Math.min(8, speed + 0.3);
+          if (distance % 20 === 0) scoreEl.textContent = `దూరం ${distance} · Distance ${distance}`;
+
+          for (const t of things) {
+            if (Math.abs(t.x - bike.x) < 20 && Math.abs(t.y - bike.y) < 22) state = "over";
+          }
+        }
+
+        function draw() {
+          ctx.fillStyle = "#b7d9a8";
+          ctx.fillRect(0, 0, cv.width, GROUND);
+          ctx.fillStyle = "#9e9a94";
+          ctx.fillRect(0, GROUND, cv.width, cv.height - GROUND);
+          ctx.fillStyle = "#fff";
+          for (let x = -36; x < cv.width; x += 36) ctx.fillRect(x + roadOffset, GROUND + 22, 18, 4);
+
+          ctx.font = "16px serif";
+          ["🌾", "🌴", "🏠", "🌳", "🌾"].forEach((v, i) => ctx.fillText(v, 20 + i * 70, 30));
+
+          ctx.font = "22px serif";
+          ctx.textAlign = "center";
+          for (const t of things) ctx.fillText(t.glyph, t.x, t.y + 16);
+          ctx.font = "34px serif";
+          ctx.fillText("🏍️", bike.x, bike.y - jumping ? 0 : 0);
+          ctx.textAlign = "left";
+
+          if (state === "over") {
+            ctx.fillStyle = "rgba(0,0,0,0.62)";
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            ctx.fillStyle = "#fff";
+            ctx.textAlign = "center";
+            ctx.font = "bold 22px sans-serif";
+            ctx.fillText("బైక్ పడిపోయింది!", cv.width / 2, cv.height / 2 - 6);
+            ctx.font = "16px sans-serif";
+            ctx.fillText(`దూరం ${distance} · Distance ${distance}`, cv.width / 2, cv.height / 2 + 20);
+            ctx.fillText("మళ్లీ మొదలుపెట్టండి · Restart", cv.width / 2, cv.height / 2 + 42);
+            ctx.textAlign = "left";
+          }
+          requestAnimationFrame(draw);
+        }
+
+        function loop() {
+          if (state === "playing") step();
+          requestAnimationFrame(loop);
+        }
+
+        const chrome = window.PalasaGameChrome;
+        if (chrome) {
+          chrome.controls("pad", { onDir });
+          chrome.restartButton("restart", reset);
+        }
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "బైక్ సవారీ. పైకి దోపుడు దాటేందుకు పై బటన్ నొక్కండి. గడ్డులను తప్పించండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+        loop();
+      })();
+    </script>
+  </body>
+</html>

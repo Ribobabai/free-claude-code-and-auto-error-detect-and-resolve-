@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="te">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>పలాస శుభ్రం — Clean Palasa</title>
+    <link rel="stylesheet" href="../css/palasa.css" />
+    <style>
+      /* Each game is a standalone page a child opens straight from the tile, so it
+         carries its own minimal layout on top of the shared stylesheet. */
+      .lane { display: flex; justify-content: center; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header class="masthead" id="masthead"></header>
+    <script src="../js/qr.js"></script>
+    <script src="../js/store.js"></script>
+    <script src="../js/i18n.js"></script>
+    <script src="../js/ui.js"></script>
+    <script src="../js/game-chrome.js"></script>
+    <main>
+      <div class="page-title">
+        <button class="back-btn" type="button" onclick="window.location.href='../index.html#/games'" title="వెనక్కి / Back">←</button>
+        <h2>
+          పలాస శుభ్రం
+          <span class="en" style="display:block;font-size:0.7em;color:var(--ink-soft);">Clean Palasa</span>
+        </h2>
+      </div>
+
+      <div class="card">
+        <p style="margin:0;font-weight:700;">చెత్తను చూపు మీడికి లాగండి · గాలి స్థాయిని శుభ్రం చేయండి</p>
+        <p class="hint">Drag the rubbish into the bin and clean the street.</p>
+        <div class="score-line" id="score">స్కోరు 0 · Score 0</div>
+        <canvas id="cv" width="320" height="380" aria-label="Clean Palasa game"></canvas>
+        <div class="game-pad" id="pad"></div>
+        <div class="btn-row two">
+          <button class="btn btn-ghost" type="button" id="restart">మళ్లీ మొదలుపెట్టండి · Restart</button>
+          <button class="btn btn-primary" type="button" id="speak-btn">వినిపించు · Read aloud</button>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (() => {
+        const cv = document.getElementById("cv");
+        const ctx = cv.getContext("2d");
+        const scoreEl = document.getElementById("score");
+        const pad = document.getElementById("pad");
+
+        const VILLAGE = ["🌾", "🌴", "🏠", "🏠", "🌳", "🏠", "🌳", "🏠", "🌾", "🏠"];
+        const RUBBISH = ["🥡", "🥤", "📄", "🛍️", "🥫"];
+
+        let rubbish = [];
+        let bin = { x: 140, r: 26 };
+        let score = 0;
+        let sweeping = false;
+        let dragIndex = -1;
+
+        function reset() {
+          score = 0;
+          rubbish = [];
+          for (let i = 0; i < 6; i++) spawnRubbish();
+          updateScore();
+        }
+
+        function spawnRubbish() {
+          rubbish.push({
+            x: 30 + Math.random() * 260,
+            y: 70 + Math.random() * 280,
+            glyph: RUBBISH[Math.floor(Math.random() * RUBBISH.length)],
+            rx: 14,
+            ry: 14,
+          });
+        }
+
+        function updateScore() {
+          scoreEl.textContent = `స్కోరు ${score} · Score ${score}`;
+        }
+
+        function nearest(x, y, max) {
+          let best = -1;
+          let bestD = max;
+          rubbish.forEach((r, i) => {
+            const d = Math.hypot(r.x - x, r.y - y);
+            if (d < bestD) {
+              bestD = d;
+              best = i;
+            }
+          });
+          return best;
+        }
+
+        function pointFromEvent(e) {
+          const rect = cv.getBoundingClientRect();
+          const t = e.touches ? e.touches[0] : e;
+          const scaleX = cv.width / rect.width;
+          const scaleY = cv.height / rect.height;
+          return { x: (t.clientX - rect.left) * scaleX, y: (t.clientY - rect.top) * scaleY };
+        }
+
+        function down(e) {
+          const p = pointFromEvent(e);
+          const i = nearest(p.x, p.y, 34);
+          if (i >= 0) {
+            dragIndex = i;
+            sweeping = true;
+          }
+          e.preventDefault();
+        }
+
+        function move(e) {
+          if (!sweeping || dragIndex < 0) return;
+          const p = pointFromEvent(e);
+          const r = rubbish[dragIndex];
+          if (r) {
+            r.x = p.x;
+            r.y = p.y;
+          }
+          if (Math.hypot(r.x - bin.x, r.y - 168) < 26) {
+            rubbish.splice(dragIndex, 1);
+            dragIndex = -1;
+            score += 1;
+            updateScore();
+            spawnRubbish();
+          }
+          e.preventDefault();
+        }
+
+        function up() {
+          sweeping = false;
+          dragIndex = -1;
+        }
+
+        cv.addEventListener("mousedown", down);
+        cv.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", up);
+        cv.addEventListener("touchstart", down, { passive: false });
+        cv.addEventListener("touchmove", move, { passive: false });
+        window.addEventListener("touchend", up);
+
+        /* The bin moves with the on-screen pad — a phone has no keyboard. */
+        const padMove = (dir) => {
+          bin.x = Math.max(30, Math.min(cv.width - 30, bin.x + (dir === "right" ? 24 : -24)));
+        };
+        if (window.PalasaGameChrome) {
+          window.PalasaGameChrome.controls("pad", { onDir: padMove });
+          window.PalasaGameChrome.restartButton("restart", reset);
+        } else {
+          // Without the shared chrome the pad still works, so a missing script
+          // degrades the game and never breaks the page.
+          pad.append(
+            ...["◀", "▶"].map((dir) => {
+              const b = document.createElement("button");
+              b.className = "pad-btn";
+              b.type = "button";
+              b.textContent = dir;
+              b.addEventListener("click", () => padMove(dir === "▶" ? "right" : "left"));
+              return b;
+            }),
+          );
+          document.getElementById("restart").addEventListener("click", reset);
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, cv.width, cv.height);
+
+          // sky + ground
+          ctx.fillStyle = "#dff0ff";
+          ctx.fillRect(0, 0, cv.width, cv.height);
+          ctx.fillStyle = "#e2e8c8";
+          ctx.fillRect(0, 52, cv.width, cv.height - 52);
+
+          // village strip
+          ctx.font = "22px serif";
+          VILLAGE.forEach((v, i) => ctx.fillText(v, 12 + i * 34, 40));
+
+          // road
+          ctx.fillStyle = "#cfcfcf";
+          ctx.fillRect(0, 150, cv.width, 44);
+          ctx.fillStyle = "#9a9a9a";
+          for (let i = 0; i < 8; i++) ctx.fillRect(i * 42, 170, 22, 4);
+
+          // the bin, drawn as a real bin so the target is obvious to a child
+          ctx.font = "40px serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🗑️", bin.x, 186);
+          ctx.textAlign = "left";
+
+          // rubbish
+          ctx.font = "22px serif";
+          rubbish.forEach((r) => ctx.fillText(r.glyph, r.x - 11, r.y + 8));
+
+          if (sweeping) {
+            ctx.strokeStyle = "rgba(0,0,0,0.4)";
+            ctx.beginPath();
+            ctx.moveTo(bin.x, 176);
+            ctx.lineTo(rubbish[dragIndex] ? rubbish[dragIndex].x : 0, rubbish[dragIndex] ? rubbish[dragIndex].y : 0);
+            ctx.stroke();
+          }
+
+          requestAnimationFrame(draw);
+        }
+
+        document.getElementById("restart").addEventListener("click", reset);
+        document.getElementById("speak-btn").addEventListener("click", () => {
+          const line = "చెత్తను చూపు మీడికి లాగండి. చెత్త వేసే ముందు వేరు చేయండి.";
+          if ("speechSynthesis" in window) {
+            const u = new SpeechSynthesisUtterance(line);
+            u.lang = "te-IN";
+            speechSynthesis.speak(u);
+          }
+        });
+
+        reset();
+        draw();
+      })();
+    </script>
+  </body>
+</html>

@@ -26,6 +26,8 @@ dependencies = [
     "openai>=2.32.0",
     "loguru>=0.7.0",
     "aiohttp>=3.13.4",
+    "argon2-cffi>=25.1.0",
+    "pyotp>=2.12.5",
 ]
 
 [project.scripts]

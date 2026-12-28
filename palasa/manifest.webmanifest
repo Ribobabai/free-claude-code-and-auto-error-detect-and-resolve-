@@ -1,0 +1,17 @@
+{
+  "name": "Mana Hakku — Brahmanatharla",
+  "short_name": "Mana Hakku",
+  "description": "Brahmanatharla Village Digital People's Portal",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6fbf3",
+  "theme_color": "#14562d",
+  "icons": [
+    {
+      "src": "assets/mana-hakku-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
